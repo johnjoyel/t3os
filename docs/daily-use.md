@@ -95,8 +95,9 @@ ssh t3os sudo reboot
 ssh t3os sudo poweroff
 ```
 
-A short press on the power button does nothing. T3 Code starts again by itself
-after a restart.
+A short press on a physical PC's power button does nothing. In a VM, the host
+can press the virtual power button to shut down the guest cleanly. T3 Code
+starts again by itself after a restart.
 
 After a power cut the PC [may stay off](../README.md#the-pc-stays-off-after-a-power-cut).
 

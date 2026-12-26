@@ -40,6 +40,22 @@ HARD_DISK = "sdc disk 4000000000000 1 sata"
 USB_SSD = "sdd disk 2000000000000 0 usb"
 
 
+class PowerButtonTests(unittest.TestCase):
+    def test_only_vms_honor_the_power_button(self):
+        late = (STICK / "late.sh").read_text()
+        probe = "systemd-detect-virt --vm --quiet"
+        block = re.search(rf"^if {probe}; then\n.*?^fi$", late, re.M | re.S).group()
+        configs = Path("etc/systemd/logind.conf.d")
+        for virtual, action in ((False, "ignore"), (True, "poweroff")):
+            with self.subTest(virtual=virtual), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp) / configs
+                shutil.copytree(STICK / "root" / configs, folder)
+                script = block.replace(probe, "true" if virtual else "false")
+                subprocess.run(["sh", "-ec", script], env={"t": tmp}, check=True)
+                settings = "".join(p.read_text() for p in sorted(folder.glob("*.conf")))
+                self.assertEqual(re.findall(r"^HandlePowerKey=(.*)$", settings, re.M)[-1], action)
+
+
 class DiskGuardTests(unittest.TestCase):
     def install(self, *disks, flag="t3os.auto", full="", layout="partitions", boot="8:1", stick=STICK_DISK):
         """The disk that early.sh gives to the installer, or its message when it stops."""

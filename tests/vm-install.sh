@@ -85,6 +85,7 @@ qemu-system-x86_64 -enable-kvm -machine q35 -cpu host -smp 6 -m "${VM_MEMORY:-10
   -device qemu-xhci -device usb-storage,drive=usb,removable=on,bootindex=2 \
   -netdev user,id=lan,hostfwd=tcp:127.0.0.1:$port-:22,hostfwd=tcp:127.0.0.1:$t3_port-:3773 -device virtio-net-pci,netdev=lan \
   -rtc base="$(date -u -d "${RTC_OFFSET:-+400 days}" +%Y-%m-%dT%H:%M:%S)" \
+  -monitor unix:"$work/monitor",server=on,wait=off \
   -serial file:"$work/serial.log" &
 vm=$!
 
@@ -237,4 +238,18 @@ box 't3os info && t3os update --notice && test -s ~/.cache/t3os/notice.json' || 
 box 'T3OS_RELEASES_URL=http://127.0.0.1:9 t3os guide catches' | grep MT7925 >/dev/null || fail "no guide without a network"
 box 't3os feedback bug --area other --expected "a draft" --actual "on $(hostname) in $HOME/x" | tee /dev/stderr | grep -q "Nothing was sent" &&
   ! grep -rqE "t3os-vm|/home/tester" ~/.local/state/t3os/feedback' || fail "t3os feedback does not make a masked draft"
+echo "== host shutdown"
+python3 - "$work/monitor" <<'PY'
+import socket, sys
+with socket.socket(socket.AF_UNIX) as monitor:
+    monitor.connect(sys.argv[1])
+    monitor.sendall(b"system_powerdown\n")
+PY
+deadline=$((SECONDS + 90))
+while kill -0 "$vm" 2>/dev/null; do
+  ((SECONDS < deadline)) || fail "guest ignored the virtual power button"
+  sleep 1
+done
+wait "$vm" || fail "QEMU exited with an error"
+vm=
 echo "vm-install: PASS"

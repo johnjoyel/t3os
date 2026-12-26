@@ -11,6 +11,10 @@ t=/target
 . "$src/settings"
 user=$T3OS_USER
 cp -R "$src/root/." "$t/"
+# Incus and Proxmox press the virtual power button to shut down a guest.
+if systemd-detect-virt --vm --quiet; then
+  printf '[Login]\nHandlePowerKey=poweroff\n' >"$t/etc/systemd/logind.conf.d/91-t3os-vm.conf"
+fi
 install -D -m 644 "$src/settings" "$t/etc/t3os/settings"
 # Agents are root on their own box.
 install -d -m 750 "$t/etc/sudoers.d"
